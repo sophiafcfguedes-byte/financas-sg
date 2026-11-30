@@ -228,6 +228,12 @@ function acharBoletos(texto) {
   }
   return [...achados].map(([codigo, r]) => ({ codigo, ...r }));
 }
+// conta sem linha digitável no e-mail (ex.: Cemig): tenta ler "valor R$ x" e "vencimento dd/mm/aaaa"
+function acharValor(texto) {
+  const t = texto.replace(/\s+/g, ' ');
+  const m = /(total a pagar|valor a pagar|valor total|valor da (?:sua )?(?:conta|fatura)|valor do documento|valor)\D{0,25}R\$\s*([\d.]{1,9},\d{2})/i.exec(t);
+  return m ? Number(m[2].replace(/\./g, '').replace(',', '.')) : 0;
+}
 function acharVenc(texto) {
   const m = /venc[a-zçã]*\.?\s*(?:em|:)?\s*(\d{2})\/(\d{2})\/(\d{4})/i.exec(texto);
   return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
@@ -253,8 +259,8 @@ async function lerGmail({ user, pass, senhaPdf = '', lastUid = 0, uidValidity = 
     const uv = sel.map(p => /UIDVALIDITY (\d+)/.exec(p[0].text)).find(Boolean)?.[1] || null;
     if (uidValidity && uv !== uidValidity) lastUid = 0;
     log('Gmail: conectado, procurando boletos');
-    const ini = new Date(); const desde = `${ini.getFullYear()}/${String(ini.getMonth() + 1).padStart(2, '0')}/01`;
-    const busca = 'X-GM-RAW ' + q('after:' + desde + ' -in:spam -in:trash (boleto OR fatura OR vencimento OR vence OR pagamento OR "linha digitavel" OR "codigo de barras" OR cobranca OR has:attachment)');
+    const ini = new Date(); ini.setDate(1); ini.setMonth(ini.getMonth() - 1); const desde = `${ini.getFullYear()}/${String(ini.getMonth() + 1).padStart(2, '0')}/01`;
+    const busca = 'X-GM-RAW ' + q('after:' + desde + ' -in:spam -in:trash (boleto OR fatura OR vencimento OR vence OR pagamento OR "linha digitavel" OR "codigo de barras" OR cobranca OR conta OR energia OR cemig OR copasa OR has:attachment)');
     const r = await im.cmd('UID SEARCH ' + busca);
     const uids = (r.map(p => /^\* SEARCH(.*)/.exec(p[0].text)).find(Boolean)?.[1] || '').trim().split(/\s+/).filter(Boolean).map(Number).filter(u => u > lastUid).sort((a, b) => a - b);
     log(`Gmail: ${uids.length} e-mail(s) novo(s) para olhar`);
@@ -283,7 +289,9 @@ async function lerGmail({ user, pass, senhaPdf = '', lastUid = 0, uidValidity = 
       const compras = textoPdf ? lerFatura(textoPdf, vencFat) : [];
       if (compras.length >= 2) log(`Gmail: fatura (vence ${vencFat}) com ${compras.length} compra(s) somando R$ ${compras.reduce((a, c) => a + c.valor, 0).toFixed(2)} em "${decodeWords(h.subject).slice(0, 50)}"`);
       for (const b of bs) encontrados.push({ ...b, compras: compras.length >= 2 ? compras : undefined, venc: b.venc || acharVenc(texto) || iso(data), desc: nomeRemetente(h.from, h.subject), assunto: decodeWords(h.subject).slice(0, 100), msgId: (h['message-id'] || '').slice(0, 200) });
-      if (!bs.length && compras.length >= 2) encontrados.push({ faturaSemCodigo: true, compras, valor: 0, venc: vencFat, desc: nomeRemetente(h.from, h.subject), assunto: decodeWords(h.subject).slice(0, 100), msgId: (h['message-id'] || '').slice(0, 200) });
+      const ehConta = /cemig|copasa|energia|conta de (luz|agua|água|gas|gás)|sua conta|fatura/i.test((h.from || '') + ' ' + decodeWords(h.subject) + ' ' + texto.slice(0, 3000));
+      if (!bs.length && compras.length < 2 && ehConta && acharValor(texto) && acharVenc(texto)) encontrados.push({ semCodigo: true, valor: acharValor(texto), venc: acharVenc(texto), desc: nomeRemetente(h.from, h.subject), assunto: decodeWords(h.subject).slice(0, 100), msgId: (h['message-id'] || '').slice(0, 200) });
+      else if (!bs.length && compras.length >= 2) encontrados.push({ faturaSemCodigo: true, compras, valor: 0, venc: vencFat, desc: nomeRemetente(h.from, h.subject), assunto: decodeWords(h.subject).slice(0, 100), msgId: (h['message-id'] || '').slice(0, 200) });
       else if (!bs.length && protegido) encontrados.push({ protegido: true, desc: nomeRemetente(h.from, h.subject), assunto: decodeWords(h.subject).slice(0, 100), msgId: (h['message-id'] || '').slice(0, 200), venc: acharVenc(texto) || iso(data) });
     }
     return { encontrados, lastUid: maxUid, uidValidity: uv };
