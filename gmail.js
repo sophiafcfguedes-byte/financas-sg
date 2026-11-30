@@ -161,7 +161,7 @@ function walk(raw, out = { texts: [], pdfs: [] }, depth = 0) {
     if (ct.includes('pdf') || /\.pdf$/i.test(name)) out.pdfs.push(data);
     else if (ct.startsWith('text/')) {
       let t = toText(data, param(h['content-type'], 'charset'));
-      if (ct.includes('html')) t = t.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi, ' ').replace(/<br\s*\/?>|<\/(p|div|tr|td|li)>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n));
+      if (ct.includes('html')) t = t.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/gi, ' ').replace(/<br\s*\/?>|<\/(p|div|tr|td|li)>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&([a-z])(acute|grave|tilde|circ|cedil|uml);/gi, (_, l, k) => (l + ({ acute: '\u0301', grave: '\u0300', tilde: '\u0303', circ: '\u0302', cedil: '\u0327', uml: '\u0308' })[k.toLowerCase()]).normalize('NFC')).replace(/&amp;/g, '&').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n));
       out.texts.push(t);
     }
   }
@@ -231,7 +231,7 @@ function acharBoletos(texto) {
 // conta sem linha digitável no e-mail (ex.: Cemig): tenta ler "valor R$ x" e "vencimento dd/mm/aaaa"
 function acharValor(texto) {
   const t = texto.replace(/\s+/g, ' ');
-  const m = /(total a pagar|valor a pagar|valor total|valor da (?:sua )?(?:conta|fatura)|valor do documento|valor)\D{0,25}R\$\s*([\d.]{1,9},\d{2})/i.exec(t);
+  const m = /(total a pagar|valor a pagar|valor total|valor da (?:sua )?(?:conta|fatura)|valor do documento|valor)[^\d]{0,25}?(?:R\$\s*)?([\d.]{1,9},\d{2})(?!\d)/i.exec(t);
   return m ? Number(m[2].replace(/\./g, '').replace(',', '.')) : 0;
 }
 function acharVenc(texto) {
