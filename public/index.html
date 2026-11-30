@@ -117,6 +117,7 @@ nav svg{width:22px;height:22px}
 .busca{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;border-radius:14px;background:var(--card);border:1px solid var(--border);color:var(--muted)}
 .busca input{flex:1;border:0;background:transparent;font-size:16px;outline:none;color:var(--ink);min-width:0}
 .sairbtn{height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--border);background:var(--card);color:var(--muted);font-size:13px;font-weight:700;display:flex;align-items:center;gap:6px;cursor:pointer}
+.eua{width:52px;height:52px;border-radius:26px;border:2px solid var(--border);background:var(--card);font-weight:800;font-size:13px;color:var(--muted);cursor:pointer}.eua.on{background:#B23A48;border-color:#B23A48;color:#fff}
 .swipe{position:relative;overflow:hidden;border-bottom:1px solid var(--line)}.swipe:last-child{border-bottom:0}
 .swipe-del{position:absolute;right:0;top:0;bottom:0;width:84px;border:0;background:#C0392B;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .swipe-fg{position:relative;background:var(--card);transition:transform .2s;border-bottom:0!important}
@@ -131,14 +132,14 @@ nav svg{width:22px;height:22px}
 </style>
 </head>
 <body>
-<div class="wm" aria-hidden="true"><span class="sg">S<b>G</b></span><span class="fin">Finanças</span><span style="font-size:10px;letter-spacing:1px;color:var(--muted)">v45</span></div>
+<div class="wm" aria-hidden="true"><span class="sg">S<b>G</b></span><span class="fin">Finanças</span><span style="font-size:10px;letter-spacing:1px;color:var(--muted)">v46</span></div>
 <main id="app"></main>
 <script>
 const CATS=['Compras','Mercado','Saúde','Assinaturas','Caio','Delivery','Viagem','Carro','Bares'];
 const ESSENCIAIS=['Mercado','Transporte','Saúde','Casa','Contas','Educação'];
 const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 let db=null, tab='inicio', mes=(()=>{const d=new Date();let y=d.getFullYear(),m=d.getMonth();if(!m){m=12;y--}return y+'-'+String(m).padStart(2,'0')})(); // mês de referência = mês passado
-let busca='';
+let busca='';let modoEUA=false;const usd=v=>'US$ '+(+v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});const mostraEUA=()=>hoje()<='2026-12-31';
 function semAcento(t){return String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
 function filtrar(q){busca=q;const t=semAcento(q.trim());let n=0;document.querySelectorAll('.gasto[data-busca]').forEach(el=>{const ok=!t||semAcento(el.dataset.busca).includes(t);el.style.display=ok?'':'none';if(ok)n++});document.querySelectorAll('.parc').forEach(el=>{el.style.display=!t||semAcento(el.textContent).includes(t)?'':'none'});let v=document.getElementById('semres');if(t&&!n){if(!v){v=document.createElement('div');v.id='semres';v.className='empty';v.textContent='Nada encontrado';document.querySelector('.gasto[data-busca]')?.parentNode.appendChild(v)}}else v?.remove()}
 let oculto=false; try{oculto=localStorage.getItem('oculto')==='1'}catch(e){}
@@ -258,6 +259,7 @@ function telaInicio(c){
     <div class="row"><button onclick="formRenda()" aria-label="Editar renda do mês" style="display:flex;flex-direction:column;gap:2px;padding:0;border:0;background:none;color:#fff;text-align:left;cursor:pointer"><span class="lbl" style="display:flex;align-items:center;gap:4px">Recebo <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></span><b>${hid(c.renda)}</b></button><div><span class="lbl">Gastei</span><b>${hid(c.gastoTotal)}</b></div><div><span class="lbl">Reserva</span><b>${hid(c.meta)}</b></div></div>
   </section>
   <button class="add" onclick="formRenda()">${c.renda?'+ Recebi dinheiro':'+ Registrar o que recebi'}</button>
+  ${mostraEUA()?`<button class="card" onclick="tab='gastos';modoEUA=true;render();scrollTo(0,0)" style="border:0;text-align:left;font:inherit;color:inherit;cursor:pointer"><div class="h"><div><b>Estados Unidos</b><small>Gastos da viagem em dólar · fora das suas contas</small></div><b style="font-size:20px;white-space:nowrap">${usd((db.eua||[]).reduce((a,x)=>a+x.valor,0))}</b></div></button>`:''}
   <div class="card"><div class="h"><button onclick="formConta()" style="border:0;background:none;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:column;gap:2px"><b>Saldo em conta</b><small>Toque para atualizar o saldo</small></button><b style="font-size:20px;white-space:nowrap">${db.conta?hid(db.conta.saldo):'—'}</b></div>
     <button class="btn" onclick="formGasteiConta()">− Gastei da conta</button>
     ${(()=>{const gc=db.gastos.filter(g=>g.fonte==='conta').sort((a,b)=>b.data.localeCompare(a.data)||(b.id>a.id?1:-1));if(!gc.length)return'';return`<div class="sm" style="font-weight:700;text-transform:uppercase;letter-spacing:.3px;margin-top:4px">O que saiu da conta</div>
@@ -279,9 +281,16 @@ function telaFixas(c){
   <div class="list">${c.fixas.length?c.fixas.map(f=>`<div class="swipe" data-id="${f.id}"><button class="swipe-del" aria-label="Excluir ${esc(f.nome)}" onclick="apagarFixa('${f.id}')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button><div class="swipe-fg gasto"><button class="item" onclick="formFixa('${f.id}')"><div class="t"><b>${esc(f.nome)}</b></div><span class="v">${brl(f.valor)}</span></button><div class="gacoes"><button class="ga ${f.boleto?'on':''}" aria-pressed="${!!f.boleto}" onclick="marcaBoleto('${f.id}')">${f.boleto?'✓ Boleto':'Boleto'}</button><button class="ga ${f.cartao?'on':''}" aria-pressed="${!!f.cartao}" onclick="marcaCartao('${f.id}')">${f.cartao?'✓ Cartão':'Cartão'}</button></div></div></div>`).join(''):'<div class="empty">Toque no + para cadastrar aluguel, condomínio, internet… Elas se repetem todo mês.</div>'}</div>
   ${c.fixas.length?'<div class="sm" style="text-align:center">Arraste uma despesa para a esquerda para excluir</div>':''}</div>`;
 }
+function telaEUA(){const it=[...(db.eua||[])].sort((a,b)=>b.data.localeCompare(a.data));const tot=it.reduce((a,x)=>a+x.valor,0);
+  return topo('Gastos','Estados Unidos · em dólar')+toggleEUA()+`
+  <div class="card"><div class="h"><div><b>Total nos EUA</b><small>Não entra no seu salário nem nos gráficos</small></div><b style="font-size:20px;white-space:nowrap">${usd(tot)}</b></div></div>
+  <div class="sec"><div class="sec-h"><span>Gastos nos EUA</span></div><div class="list">${it.length?it.map(x=>`<div class="swipe"><button class="swipe-del" aria-label="Excluir ${esc(x.desc)}" onclick="apagarEUA('${x.id}')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button><div class="swipe-fg"><button class="item" onclick="formEUA('${x.id}')"><div class="t"><b>${esc(x.desc||'Gasto')}</b><small>${dataBR(x.data)}</small></div><span class="v">${usd(x.valor)}</span></button></div></div>`).join(''):'<div class="empty">Toque no + para adicionar um gasto em dólar.</div>'}</div>
+  ${it.length?'<div class="sm" style="text-align:center">Arraste para a esquerda para excluir</div>':''}</div>`}
+function toggleEUA(){return mostraEUA()||modoEUA?`<div style="display:flex;justify-content:flex-end"><button class="eua ${modoEUA?'on':''}" aria-pressed="${modoEUA}" onclick="modoEUA=!modoEUA;render();scrollTo(0,0)">EUA</button></div>`:''}
 function telaGastos(c){
+  if(modoEUA)return telaEUA();
   const tCartao=c.tGas+c.tPar, tBoletos=c.tBol+c.fixas.filter(f=>f.boleto&&!f.cartao).reduce((a,f)=>a+f.valor,0);
-  return topo('Gastos','Referência: '+mesNome(mes))+`
+  return topo('Gastos','Referência: '+mesNome(mes))+toggleEUA()+`
   <label class="busca"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="busca" type="search" placeholder="Pesquisar gastos" aria-label="Pesquisar gastos" value="${esc(busca)}" oninput="filtrar(this.value)" autocomplete="off"></label>
   <div class="card"><div class="h"><div><b>Gastos totais</b><small>Cartão e lançamentos ${brl(tCartao)} · Boletos ${brl(tBoletos)}</small></div><b style="color:#C0392B;font-size:20px;white-space:nowrap">${hid(tCartao+tBoletos)}</b></div></div>
   ${(()=>{const ligados=new Set(c.parcelas.map(p=>p.naFatura).filter(Boolean));const fp=c.gastos.map(g=>({g,m:/^(.*) \((\d+)\/(\d+)\)$/.exec(g.desc||'')})).filter(x=>x.m&&!ligados.has(x.g.id));const tot=c.parcelas.reduce((s,p)=>s+p.valorParcela,0)+fp.reduce((s,x)=>s+x.g.valor,0);return`<div class="card"><div class="sec-h"><span>Parceladas no cartão</span><b>${brl(tot)}/mês</b></div>
@@ -378,7 +387,7 @@ function render(){
   app.innerHTML=`<div class="wrap">${db.demo?`<div class="sm" style="background:var(--tabOn);color:var(--ink);border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span><b>Modo demonstração</b> · só visualização</span><button class="btn ghost" style="height:34px;padding:0 12px" onclick="sair()">Sair</button></div>`:''}${telas[tab](c)}</div>`;
   if(!document.querySelector('nav')){
     const n=document.createElement('nav');document.body.appendChild(n);
-    const f=document.createElement('button');f.className='fab';f.setAttribute('aria-label','Lançar gasto');f.textContent='+';f.onclick=()=>tab==='fixas'?formFixa():formGasto();document.body.appendChild(f);
+    const f=document.createElement('button');f.className='fab';f.setAttribute('aria-label','Lançar gasto');f.textContent='+';f.onclick=()=>tab==='fixas'?formFixa():(tab==='gastos'&&modoEUA?formEUA():formGasto());document.body.appendChild(f);
   }
   const nomes={inicio:'Início',fixas:'Fixas',gastos:'Gastos',graficos:'Gráficos',poupanca:'Poupança'};
   if(tab==='gastos'&&busca)filtrar(busca);
@@ -386,7 +395,7 @@ function render(){
   document.querySelector('nav').innerHTML='<div>'+Object.keys(nomes).map(k=>`<button class="${k===tab?'on':''}" onclick="ir('${k}')" ${k===tab?'aria-current="page"':''}>${I[k]}${nomes[k]}</button>`).join('')+'</div>';
 }
 async function sair(){if(!db.demo&&!confirm('Sair da conta?'))return;await fetch('/api/logout');db=null;tab='inicio';render();scrollTo(0,0)}
-function ir(t){tab=t;render();scrollTo(0,0);if(t==='inicio')carregar()}
+function ir(t){if(t!=='gastos')modoEUA=false;tab=t;render();scrollTo(0,0);if(t==='inicio')carregar()}
 const MES_MIN='2026-10';// mês de referência: o que entra/sai neste mês do calendário é do mês passado
 // no último dia do mês já libera a seta para o próximo mês de referência
 const mesAtual=()=>{const d=new Date(),m=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),ult=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();return d.getDate()>=ult?m:addMes(m,-1)};
@@ -468,6 +477,12 @@ function formSaldo(){abrir(`<h2>Total já guardado</h2>${valorCampo('val','Quant
   ${rodape("salvar('/api/saldo','PUT',{valor:v('val')})")}`)}
 function verConta(){const gc=db.gastos.filter(g=>g.fonte==='conta').sort((a,b)=>b.data.localeCompare(a.data));
   abrir(`<h2>O que saiu da conta</h2><div class="sm">Total: ${brl(gc.reduce((a,g)=>a+g.valor,0))}</div><div class="list">${gc.map(g=>`<div class="item"><div class="t"><b>${esc(g.desc)}</b><small>${esc(g.categoria||'Sem categoria')} · ${dataBR(g.data)}</small></div><span class="v">− ${brl(g.valor)}</span></div>`).join('')}</div><button class="btn ghost" onclick="fechar()">Fechar</button>`)}
+function formEUA(id){const x=(db.eua||[]).find(e=>e.id===id)||{};
+  abrir(`<h2>${id?'Editar gasto nos EUA':'Gasto nos EUA'}</h2>${valorCampo('val','Valor em dólar (US$)',x.valor)}
+  ${campo('desc','Descrição',undefined,x.desc,'placeholder="Ex.: Target, Uber, jantar"')}${campo('dt','Data','date',x.data||hoje())}
+  <div class="sm">Fica só na lista dos EUA: não sai do seu salário nem entra nos gráficos.</div>
+  ${rodape(`salvar('/api/eua${id?'/'+id:''}','${id?'PUT':'POST'}',{valor:v('val'),desc:v('desc'),data:v('dt')})`)}`)}
+async function apagarEUA(id){if(db.demo)return aviso('Modo demonstração: só para visualização');const x=(db.eua||[]).find(e=>e.id===id);if(!x||!confirm('Excluir "'+(x.desc||'gasto')+'"?'))return;db=await api('/api/eua/'+id,'DELETE');render()}
 function formConta(){abrir(`<h2>Saldo em conta</h2>${valorCampo('val','Quanto tem na conta agora',db.conta?.saldo||'')}
   <div class="sm">Depois é só usar "Gastei da conta" que o app desconta sozinho.</div>
   ${rodape("salvar('/api/conta','PUT',{saldo:v('val')})")}`)}

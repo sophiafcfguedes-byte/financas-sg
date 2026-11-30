@@ -19,10 +19,10 @@ const SECRET_FILE = path.join(DATA_DIR, '.secret');
 if (!fs.existsSync(SECRET_FILE)) fs.writeFileSync(SECRET_FILE, crypto.randomBytes(32).toString('hex'), { mode: 0o600 });
 const SECRET = fs.readFileSync(SECRET_FILE, 'utf8').trim();
 
-const COLLECTIONS = ['entradas', 'fixas', 'gastos', 'parceladas', 'boletos', 'reserva'];
+const COLLECTIONS = ['entradas', 'fixas', 'gastos', 'parceladas', 'boletos', 'reserva', 'eua'];
 const EMPTY = {
   config: { renda: 0, pctEssenciais: 50, pctLivre: 25 },
-  entradas: [], fixas: [], gastos: [], parceladas: [], boletos: [], reserva: [],
+  entradas: [], fixas: [], gastos: [], parceladas: [], boletos: [], reserva: [], eua: [],
   pagos: {} // { "2026-11": ["idDaFixa", ...] }
 };
 
@@ -104,6 +104,7 @@ const ymd = v => /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : new Date().toISOString().sl
 
 // limpa e valida cada tipo de registro
 const CLEAN = {
+  eua: b => ({ desc: str(b.desc, 60), valor: num(b.valor), data: ymd(b.data), categoria: str(b.categoria, 40) }), // viagem aos EUA, em dólar, fora das contas
   entradas: b => ({ desc: str(b.desc, 60), valor: num(b.valor), data: ymd(b.data) }),
   fixas: b => ({ nome: str(b.nome), valor: num(b.valor), boleto: !!b.boleto, cartao: !!b.cartao, dia: Math.min(31, Math.max(1, parseInt(b.dia) || 1)), categoria: str(b.categoria || 'Casa', 40) }),
   gastos: b => ({ desc: str(b.desc), valor: num(b.valor), data: ymd(b.data), categoria: str(b.categoria || '', 40), forma: str(b.forma || 'Pix', 20), fonte: str(b.fonte, 10), chave: str(b.chave, 300), catManual: !!b.catManual, dividido: !!b.dividido, divisor: [2, 3].includes(+b.divisor) ? +b.divisor : (b.dividido ? 2 : 0), original: b.original != null ? num(b.original) : undefined, mes: /^\d{4}-\d{2}$/.test(b.mes) ? b.mes : undefined }),
