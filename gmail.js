@@ -298,4 +298,4 @@ async function lerGmail({ user, pass, senhaPdf = '', lastUid = 0, uidValidity = 
   } finally { im.close(); }
 }
 
-module.exports = { lerGmail, acharBoletos, lerLinha, walk, pdfText, lerFatura, categorizar, normDesc, pdfParaTexto };
+module.exports = { lerGmail, acharBoletos, lerLinha, walk, pdfText, lerFatura, categorizar, normDesc, pdfParaTexto, Imap, q, acharValor, acharVenc, splitHead, headers, decodeWords };
