@@ -327,7 +327,7 @@ async function rodarGmail() {
   lendo = true;
   const db0 = load(); const g = db0.gmail || {};
   try {
-    const r = await require('./gmail.js').lerGmail({ user: GMAIL_USER, pass: GMAIL_PASS, senhaPdf: process.env.FATURA_PDF_PASS || '', lastUid: g.versao === 4 ? (g.lastUid || 0) : 0, uidValidity: g.uidValidity, log: console.log });
+    const r = await require('./gmail.js').lerGmail({ user: GMAIL_USER, pass: GMAIL_PASS, senhaPdf: process.env.FATURA_PDF_PASS || '', lastUid: g.versao === 5 ? (g.lastUid || 0) : 0, uidValidity: g.uidValidity, log: console.log });
     const db = load(); const conhecidos = new Set(db.boletos.map(b => b.codigo).filter(Boolean).concat(db.boletos.map(b => b.msgId).filter(Boolean)));
     let novos = 0;
     const gChaves = new Set(db.gastos.map(g => g.chave).filter(Boolean).concat(db.removidos || []));
@@ -346,11 +346,14 @@ async function rodarGmail() {
       // só boletos que vencem no mês atual ou no próximo
       { const d = new Date(Date.now() - 3 * 3600e3); const atual = d.toISOString().slice(0, 7); const prox = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)).toISOString().slice(0, 7);
         const mv = String(e.venc || '').slice(0, 7); if (!e.compras && mv && mv !== atual && mv !== prox) continue; }
+      // boleto que já entrou sem valor (ex.: PDF com senha) e agora o valor foi lido: completa
+      { const ja = db.boletos.find(b => e.msgId && b.msgId === e.msgId && !b.valor);
+        if (ja && e.valor) { ja.valor = e.valor; ja.venc = e.venc || ja.venc; if (e.codigo) ja.codigo = e.codigo; ja.aviso = e.semCodigo ? 'Sem código no e-mail' : ''; novos++; continue; } }
       const chave = e.codigo || e.msgId; if (!chave || conhecidos.has(chave)) continue;
       conhecidos.add(chave); novos++;
       db.boletos.push({ id: crypto.randomUUID().slice(0, 12), desc: e.desc, valor: e.valor || 0, venc: e.venc, codigo: e.codigo || '', pago: false, fonte: 'gmail', msgId: e.msgId || '', aviso: e.protegido ? 'PDF com senha: confira valor e código no e-mail' : e.semCodigo ? 'Sem código no e-mail' : (!e.valor ? 'Confira o valor no e-mail' : ''), ehFatura: !!e.compras });
     }
-    db.gmail = { versao: 4, lastUid: r.lastUid, uidValidity: r.uidValidity, ultima: new Date().toISOString(), erro: '' };
+    db.gmail = { versao: 5, lastUid: r.lastUid, uidValidity: r.uidValidity, ultima: new Date().toISOString(), erro: '' };
     save(db); console.log(`Gmail: ${novos} boleto(s) novo(s), ${nCompras} compra(s) de fatura nova(s)`);
   } catch (e) {
     const db = load(); db.gmail = Object.assign({}, g, { ultima: new Date().toISOString(), erro: String(e.message || e).slice(0, 200) }); save(db);
