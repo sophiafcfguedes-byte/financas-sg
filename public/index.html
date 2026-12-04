@@ -133,7 +133,7 @@ nav svg{width:22px;height:22px}
 </style>
 </head>
 <body>
-<div class="wm" aria-hidden="true"><span class="sg">S<b>G</b></span><span class="fin">Finanças</span><span style="font-size:10px;letter-spacing:1px;color:var(--muted)">v47</span></div>
+<div class="wm" aria-hidden="true"><span class="sg">S<b>G</b></span><span class="fin">Finanças</span><span style="font-size:10px;letter-spacing:1px;color:var(--muted)">v48</span></div>
 <main id="app"></main>
 <script>
 const CATS=['Compras','Mercado','Saúde','Assinaturas','Caio','Delivery','Viagem','Carro','Bares'];
@@ -218,7 +218,7 @@ function calc(m){
   // fixa marcada como Cartão já vem na fatura: não soma de novo
   const tFix=fixas.filter(f=>!f.cartao).reduce((s,f)=>s+f.valor,0), tPar=parcelas.filter(p=>!p.naFatura).reduce((s,p)=>s+p.valorParcela,0);
   const tGas=gastos.reduce((s,g)=>s+g.valor,0), tBol=boletos.filter(b=>!b.ehFatura).reduce((s,b)=>s+b.valor,0);
-  const tri=0;
+  const tri=(db.tricount||{})[m]||0; // parte que não é sua (Tricount): sai do cartão
   const gastoTotal=Math.max(0,tFix+tPar+tGas+tBol-tri);
   const faltaPagar=fixas.filter(f=>!f.pago).reduce((s,f)=>s+f.valor,0)+boletos.filter(b=>!b.pago).reduce((s,b)=>s+b.valor,0);
   const meta=renda*.25;
@@ -290,10 +290,11 @@ function telaEUA(){const it=[...(db.eua||[])].sort((a,b)=>b.data.localeCompare(a
 function toggleEUA(){return mostraEUA()||modoEUA?`<div style="display:flex;justify-content:flex-end"><button class="eua ${modoEUA?'on':''}" aria-pressed="${modoEUA}" onclick="modoEUA=!modoEUA;render();scrollTo(0,0)">EUA</button></div>`:''}
 function telaGastos(c){
   if(modoEUA)return telaEUA();
-  const tCartao=c.tGas+c.tPar, tBoletos=c.tBol+c.fixas.filter(f=>f.boleto&&!f.cartao).reduce((a,f)=>a+f.valor,0);
+  const tCartao=Math.max(0,c.tGas+c.tPar-c.tri), tBoletos=c.tBol+c.fixas.filter(f=>f.boleto&&!f.cartao).reduce((a,f)=>a+f.valor,0);
   return topo('Gastos','Referência: '+mesNome(mes))+toggleEUA()+`
   <label class="busca"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="busca" type="search" placeholder="Pesquisar gastos" aria-label="Pesquisar gastos" value="${esc(busca)}" oninput="filtrar(this.value)" autocomplete="off"></label>
-  <div class="card"><div class="h"><div><b>Gastos totais</b><small>Cartão e lançamentos ${brl(tCartao)} · Boletos ${brl(tBoletos)}</small></div><b style="color:#C0392B;font-size:20px;white-space:nowrap">${hid(tCartao+tBoletos)}</b></div></div>
+  <button class="card" onclick="formTricount()" style="border:0;text-align:left;font:inherit;color:inherit;cursor:pointer"><div class="h"><div><b>Tricount</b><small>Não são despesas suas · sai do valor do cartão</small></div><b class="okc" style="white-space:nowrap">${c.tri?'− '+brl(c.tri):'Adicionar'}</b></div></button>
+  <div class="card"><div class="h"><div><b>Gastos totais</b><small>Cartão e lançamentos ${brl(tCartao)}${c.tri?' (já sem o Tricount)':''} · Boletos ${brl(tBoletos)}</small></div><b style="color:#C0392B;font-size:20px;white-space:nowrap">${hid(tCartao+tBoletos)}</b></div></div>
   ${(()=>{const ligados=new Set(c.parcelas.map(p=>p.naFatura).filter(Boolean));const fp=c.gastos.map(g=>({g,m:/^(.*) \((\d+)\/(\d+)\)$/.exec(g.desc||'')})).filter(x=>x.m&&!ligados.has(x.g.id));const tot=c.parcelas.reduce((s,p)=>s+p.valorParcela,0)+fp.reduce((s,x)=>s+x.g.valor,0);return`<div class="card"><div class="sec-h"><span>Parceladas no cartão</span><b>${brl(tot)}/mês</b></div>
   ${c.parcelas.map(p=>`<div class="parc"><button class="item" style="padding:6px 0" onclick="formParcela('${p.id}')"><div class="t"><b>${esc(p.desc)}</b><small>Parcela ${p.n} de ${p.total}${p.naFatura?' · valor da fatura':''} · até ${mesNome(addMes(p.primeiroMes,p.total-1)).toLowerCase()}</small></div><span class="v">${brl(p.valorParcela)}</span></button></div>`).join('')}
   ${fp.map(({g,m})=>`<div class="parc"><button class="item" style="padding:6px 0" onclick="formGasto('${g.id}')"><div class="t"><b>${esc(m[1])}</b><small>Parcela ${+m[2]} de ${+m[3]} · da fatura · até ${mesNome(addMes(mes,+m[3]-+m[2])).toLowerCase()}</small></div><span class="v">${brl(g.valor)}</span></button></div>`).join('')}
@@ -470,8 +471,8 @@ function formBoleto(id){const b=db.boletos.find(x=>x.id===id)||{};
   <div class="row2">${valorCampo('val','Valor',b.valor)}${campo('venc','Vencimento','date',b.venc||cal(mes)+'-10')}</div>
   ${campo('cod','Código de barras / Pix (opcional)',undefined,b.codigo)}
   ${rodape(`salvar('/api/boletos${id?'/'+id:''}','${id?'PUT':'POST'}',{desc:v('desc'),valor:v('val'),venc:v('venc'),codigo:v('cod')})`,id,'boletos')}`)}
-function formTricount(){abrir(`<h2>Tricount Victoria</h2>${valorCampo('val','Quanto a Victoria te deve em '+MESES[+mes.slice(5)-1],(db.tricount||{})[mes]||'')}
-  <div class="sm">Esse valor sai dos seus gastos do mês, porque vocês usam o mesmo cartão.</div>
+function formTricount(){abrir(`<h2>Tricount</h2>${valorCampo('val','Valor do Tricount em '+MESES[+mes.slice(5)-1],(db.tricount||{})[mes]||'')}
+  <div class="sm">Esse valor sai do total do seu cartão no mês, porque não são despesas suas.</div>
   ${rodape("salvar('/api/tricount','PUT',{valor:v('val'),mes})")}`)}
 function formSaldo(){abrir(`<h2>Total já guardado</h2>${valorCampo('val','Quanto você já tinha guardado antes de usar o app',db.saldoInicial||'')}
   <div class="sm">O total acumulado é esse valor + tudo que você registrar em "Registrar valor guardado".</div>

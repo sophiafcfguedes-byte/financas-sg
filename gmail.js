@@ -244,7 +244,7 @@ function nomeRemetente(from, subject) {
 }
 
 // ---------------- leitura ----------------
-async function lerGmail({ user, pass, senhaPdf = '', lastUid = 0, uidValidity = null, log = () => {} }) {
+async function lerGmail({ user, pass, senhaPdf = '', mesesAtras = 1, lastUid = 0, uidValidity = null, log = () => {} }) {
   const im = new Imap('imap.gmail.com', 993);
   await im.connect();
   try {
@@ -259,7 +259,7 @@ async function lerGmail({ user, pass, senhaPdf = '', lastUid = 0, uidValidity = 
     const uv = sel.map(p => /UIDVALIDITY (\d+)/.exec(p[0].text)).find(Boolean)?.[1] || null;
     if (uidValidity && uv !== uidValidity) lastUid = 0;
     log('Gmail: conectado, procurando boletos');
-    const ini = new Date(); ini.setDate(1); ini.setMonth(ini.getMonth() - 1); const desde = `${ini.getFullYear()}/${String(ini.getMonth() + 1).padStart(2, '0')}/01`;
+    const ini = new Date(); ini.setDate(1); ini.setMonth(ini.getMonth() - (mesesAtras || 1)); const desde = `${ini.getFullYear()}/${String(ini.getMonth() + 1).padStart(2, '0')}/01`;
     const busca = 'X-GM-RAW ' + q('after:' + desde + ' -in:spam -in:trash (boleto OR fatura OR vencimento OR vence OR pagamento OR "linha digitavel" OR "codigo de barras" OR cobranca OR conta OR energia OR cemig OR copasa OR has:attachment)');
     const r = await im.cmd('UID SEARCH ' + busca);
     const uids = (r.map(p => /^\* SEARCH(.*)/.exec(p[0].text)).find(Boolean)?.[1] || '').trim().split(/\s+/).filter(Boolean).map(Number).filter(u => u > lastUid).sort((a, b) => a - b);

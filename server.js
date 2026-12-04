@@ -328,7 +328,7 @@ async function rodarGmail() {
   lendo = true;
   const db0 = load(); const g = db0.gmail || {};
   try {
-    const r = await require('./gmail.js').lerGmail({ user: GMAIL_USER, pass: GMAIL_PASS, senhaPdf: process.env.FATURA_PDF_PASS || '', lastUid: g.versao === 5 ? (g.lastUid || 0) : 0, uidValidity: g.uidValidity, log: console.log });
+    const r = await require('./gmail.js').lerGmail({ user: GMAIL_USER, pass: GMAIL_PASS, senhaPdf: process.env.FATURA_PDF_PASS || '', mesesAtras: g.versao === 5 ? 1 : 2, lastUid: g.versao === 5 ? (g.lastUid || 0) : 0, uidValidity: g.uidValidity, log: console.log });
     const db = load(); const conhecidos = new Set(db.boletos.map(b => b.codigo).filter(Boolean).concat(db.boletos.map(b => b.msgId).filter(Boolean)));
     let novos = 0;
     const gChaves = new Set(db.gastos.map(g => g.chave).filter(Boolean).concat(db.removidos || []));
