@@ -257,7 +257,7 @@ const server = http.createServer(async (req, res) => {
           if (coll === 'gastos' && antes.fonte === 'conta' && db.conta && db[coll][i].valor !== valorAntes) db.conta.saldo = Math.round((db.conta.saldo + valorAntes - db[coll][i].valor) * 100) / 100;
           if (coll === 'gastos' && antes.categoria !== db[coll][i].categoria) {
             db[coll][i].catManual = true;
-            db.aprendido = db.aprendido || {}; db.aprendido[require('./gmail.js').normDesc(db[coll][i].desc.replace(/ \(\d+\/\d+\)$/, ''))] = db[coll][i].categoria;
+            db.aprendido = db.aprendido || {}; { const k = require('./gmail.js').normDesc(db[coll][i].desc.replace(/ \(\d+\/\d+\)$/, '')); if (db[coll][i].categoria) db.aprendido[k] = db[coll][i].categoria; else delete db.aprendido[k]; }
           }
           save(db); return send(res, 200, comFlag(db));
         }
