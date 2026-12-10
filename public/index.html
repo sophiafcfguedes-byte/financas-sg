@@ -133,7 +133,7 @@ nav svg{width:22px;height:22px}
 </style>
 </head>
 <body>
-<div class="wm" aria-hidden="true"><span class="sg">S<b>G</b></span><span class="fin">Finanças</span><span style="font-size:10px;letter-spacing:1px;color:var(--muted)">v50</span></div>
+<div class="wm" aria-hidden="true"><span class="sg">S<b>G</b></span><span class="fin">Finanças</span><span style="font-size:10px;letter-spacing:1px;color:var(--muted)">v51</span></div>
 <main id="app"></main>
 <script>
 const CATS=['Compras','Mercado','Saúde','Assinaturas','Caio','Delivery','Viagem','Carro','Bares'];
@@ -214,10 +214,12 @@ function calc(m){
   // boleto de fatura do cartão: as compras já estão em Gastos, então não soma de novo
   const chFat=new Set(db.gastos.filter(g=>g.fonte==='fatura'&&g.chave).map(g=>g.chave.split('|')[0]));
   const boletos=db.boletos.filter(b=>b.venc.startsWith(cal(m))).map(b=>({...b,ehFatura:b.ehFatura||chFat.has(b.msgId)||chFat.has(b.codigo)||/fatura|cart[aã]o/i.test(b.desc+' '+(b.assunto||''))&&db.gastos.some(g=>g.fonte==='fatura')})).sort((a,b)=>a.venc.localeCompare(b.venc));
+  // despesa fixa com boleto no e-mail (Cemig, Origo, condomínio, Claro…): usa o valor do boleto do mês e conta uma vez só
+  {const usados=new Set();fixas.forEach(f=>{const n=normTit(f.nome);if(n.length<3)return;const b=boletos.find(b=>!b.ehFatura&&!usados.has(b.id)&&(()=>{const t=normTit((b.desc||'')+' '+(b.assunto||''));return t.includes(n)||(n.includes('CONDOMINIO')&&/CONDOMINIO|VIDADESINDICO|GRANFELICITA/.test(t))})());if(b){usados.add(b.id);f.valorFixo=f.valor;f.valor=b.valor;f.doEmail=b.fonte==='gmail';f.boletoId=b.id}});boletos.forEach(b=>{if(usados.has(b.id))b.vinculado=true})}
   const guardado=guardadoNo(m);
   // fixa marcada como Cartão já vem na fatura: não soma de novo
   const tFix=fixas.filter(f=>!f.cartao).reduce((s,f)=>s+f.valor,0), tPar=parcelas.filter(p=>!p.naFatura).reduce((s,p)=>s+p.valorParcela,0);
-  const tGas=gastos.reduce((s,g)=>s+g.valor,0), tBol=boletos.filter(b=>!b.ehFatura).reduce((s,b)=>s+b.valor,0);
+  const tGas=gastos.reduce((s,g)=>s+g.valor,0), tBol=boletos.filter(b=>!b.ehFatura&&!b.vinculado).reduce((s,b)=>s+b.valor,0);
   const tri=(db.tricount||{})[m]||0; // parte que não é sua (Tricount): sai do cartão
   const gastoTotal=Math.max(0,tFix+tPar+tGas+tBol-tri);
   const faltaPagar=fixas.filter(f=>!f.pago).reduce((s,f)=>s+f.valor,0)+boletos.filter(b=>!b.pago).reduce((s,b)=>s+b.valor,0);
@@ -279,7 +281,7 @@ function telaInicio(c){
 function telaFixas(c){
   return topo('Despesas fixas','Referência: '+mesNome(mes))+`
   <div class="sec"><div class="sec-h"><span>Pago todo mês</span><b>${brl(c.fixas.reduce((a,f)=>a+f.valor,0))}</b></div>
-  <div class="list">${c.fixas.length?c.fixas.map(f=>`<div class="swipe" data-id="${f.id}"><button class="swipe-del" aria-label="Excluir ${esc(f.nome)}" onclick="apagarFixa('${f.id}')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button><div class="swipe-fg gasto"><button class="item" onclick="formFixa('${f.id}')"><div class="t"><b>${esc(f.nome)}</b></div><span class="v">${brl(f.valor)}</span></button><div class="gacoes"><button class="ga ${f.boleto?'on':''}" aria-pressed="${!!f.boleto}" onclick="marcaBoleto('${f.id}')">${f.boleto?'✓ Boleto':'Boleto'}</button><button class="ga ${f.cartao?'on':''}" aria-pressed="${!!f.cartao}" onclick="marcaCartao('${f.id}')">${f.cartao?'✓ Cartão':'Cartão'}</button></div></div></div>`).join(''):'<div class="empty">Toque no + para cadastrar aluguel, condomínio, internet… Elas se repetem todo mês.</div>'}</div>
+  <div class="list">${c.fixas.length?c.fixas.map(f=>`<div class="swipe" data-id="${f.id}"><button class="swipe-del" aria-label="Excluir ${esc(f.nome)}" onclick="apagarFixa('${f.id}')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button><div class="swipe-fg gasto"><button class="item" onclick="formFixa('${f.id}')"><div class="t"><b>${esc(f.nome)}</b>${f.boletoId?`<small class="okc">Valor do boleto ${f.doEmail?'do e-mail':'do mês'}</small>`:''}</div><span class="v">${brl(f.valor)}</span></button><div class="gacoes"><button class="ga ${f.boleto?'on':''}" aria-pressed="${!!f.boleto}" onclick="marcaBoleto('${f.id}')">${f.boleto?'✓ Boleto':'Boleto'}</button><button class="ga ${f.cartao?'on':''}" aria-pressed="${!!f.cartao}" onclick="marcaCartao('${f.id}')">${f.cartao?'✓ Cartão':'Cartão'}</button></div></div></div>`).join(''):'<div class="empty">Toque no + para cadastrar aluguel, condomínio, internet… Elas se repetem todo mês.</div>'}</div>
   ${c.fixas.length?'<div class="sm" style="text-align:center">Arraste uma despesa para a esquerda para excluir</div>':''}</div>`;
 }
 function telaEUA(){const it=[...(db.eua||[])].sort((a,b)=>b.data.localeCompare(a.data));const tot=it.reduce((a,x)=>a+x.valor,0);
