@@ -133,7 +133,7 @@ nav svg{width:22px;height:22px}
 </style>
 </head>
 <body>
-<div class="wm" aria-hidden="true"><span class="sg">S<b>G</b></span><span class="fin">Finanças</span><span style="font-size:10px;letter-spacing:1px;color:var(--muted)">v51</span></div>
+<div class="wm" aria-hidden="true"><span class="sg">S<b>G</b></span><span class="fin">Finanças</span><span style="font-size:10px;letter-spacing:1px;color:var(--muted)">v52</span></div>
 <main id="app"></main>
 <script>
 const CATS=['Compras','Mercado','Saúde','Assinaturas','Caio','Delivery','Viagem','Carro','Bares'];
@@ -310,7 +310,7 @@ function telaGastos(c){
 
 const CORES={Compras:'var(--c1)',Mercado:'#4D6391',Saúde:'#1D6B4A',Assinaturas:'#8E7BEA',Caio:'#C9A45C',Delivery:'#E07A3F',Viagem:'#2F8FB5',Carro:'#6B4F3A',Bares:'#B23A5B',Outros:'#9AA3B5',Fixas:'#3E5C8A','Sem categoria':'#9AA3B5',Boletos:'#7C8798'};
 function telaGraficos(c){
-  const cats=Object.entries(c.porCat).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);const tot=cats.reduce((s,x)=>s+x[1],0)||1;
+  const semCat=c.porCat['Sem categoria']||0;const cats=Object.entries(c.porCat).filter(x=>x[1]>0&&x[0]!=='Sem categoria').sort((a,b)=>b[1]-a[1]);const tot=cats.reduce((s,x)=>s+x[1],0)||1;
   // rosca
   let ang=-Math.PI/2;const R=70,r=44,cx=90,cy=90;
   const fatias=cats.map(([k,v])=>{const a=v/tot*Math.PI*2,a2=ang+a,lg=a>Math.PI?1:0;
@@ -324,7 +324,7 @@ function telaGraficos(c){
   ${cats.length?`<div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
     <svg viewBox="0 0 180 180" width="150" height="150" role="img" aria-label="Gráfico de gastos por categoria">${fatias}<text x="90" y="86" text-anchor="middle" font-size="11" fill="currentColor" opacity=".6">total</text><text x="90" y="104" text-anchor="middle" font-size="15" font-weight="800" fill="currentColor">${Math.round(tot).toLocaleString('pt-BR')}</text></svg>
     <div style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:140px">${cats.map(([k,v])=>`<div onclick="detalheCat('${esc(k)}')" style="cursor:pointer;display:flex;align-items:center;gap:8px;font-size:13px"><i style="width:10px;height:10px;border-radius:3px;background:${CORES[k]||'#9AA3B5'};flex:none"></i><span style="flex:1">${esc(k)}</span><b>${Math.round(v/tot*100)}%</b></div>`).join('')}</div></div>
-  ${cats.map(([k,v])=>`<button onclick="detalheCat('${esc(k)}')" style="display:flex;flex-direction:column;gap:4px;border:0;background:none;padding:4px 0;text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%"><div style="display:flex;justify-content:space-between;font-size:14px;width:100%"><span style="font-weight:600">${esc(k)} <span style="color:var(--muted);font-weight:500">›</span></span><b>${brl(v)}</b></div><div class="bar" style="width:100%"><i style="width:${v/cats[0][1]*100}%;background:${CORES[k]||'#9AA3B5'}"></i></div></button>`).join('')}<div class="sm" style="text-align:center">Toque numa categoria para ver o detalhe</div>`:'<div class="sm">Nenhum gasto neste mês.</div>'}</div>
+  ${cats.map(([k,v])=>`<button onclick="detalheCat('${esc(k)}')" style="display:flex;flex-direction:column;gap:4px;border:0;background:none;padding:4px 0;text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%"><div style="display:flex;justify-content:space-between;font-size:14px;width:100%"><span style="font-weight:600">${esc(k)} <span style="color:var(--muted);font-weight:500">›</span></span><b>${brl(v)}</b></div><div class="bar" style="width:100%"><i style="width:${v/cats[0][1]*100}%;background:${CORES[k]||'#9AA3B5'}"></i></div></button>`).join('')}<div class="sm" style="text-align:center">Toque numa categoria para ver o detalhe</div>${semCat?`<div class="sm" style="text-align:center">${brl(semCat)} sem categoria ficam fora do gráfico</div>`:''}`:'<div class="sm">Nenhum gasto neste mês.</div>'}</div>
   <div class="card"><div class="sec-h"><span>${meses.length>1?'Mês a mês':'Este mês'}</span></div>
     <div style="display:flex;gap:14px;font-size:12px;color:var(--muted)"><span style="display:flex;align-items:center;gap:6px"><i style="width:10px;height:10px;border-radius:3px;background:#C9A45C"></i>Recebido</span><span style="display:flex;align-items:center;gap:6px"><i style="width:10px;height:10px;border-radius:3px;background:var(--c1)"></i>Gasto</span></div>
     <div style="display:grid;grid-template-columns:repeat(${Math.max(meses.length,3)},minmax(0,1fr));gap:6px;align-items:end;height:150px">${vals.map(v=>`<div style="display:flex;gap:3px;align-items:flex-end;justify-content:center;height:100%"><i title="Recebido ${brl(v.r)}" style="width:${meses.length>3?12:28}px;border-radius:3px 3px 0 0;background:#C9A45C;height:${v.r/mx*100}%"></i><i title="Gasto ${brl(v.g)}" style="width:${meses.length>3?12:28}px;border-radius:3px 3px 0 0;background:var(--c1);height:${v.g/mx*100}%"></i></div>`).join('')}</div>
