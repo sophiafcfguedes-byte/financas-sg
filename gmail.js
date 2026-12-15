@@ -266,7 +266,13 @@ async function lerGmail({ user, pass, senhaPdf = '', mesesAtras = 1, lastUid = 0
     log(`Gmail: ${uids.length} e-mail(s) novo(s) para olhar`);
     const encontrados = [];
     let maxUid = lastUid;
-    for (const uid of uids.slice(-150)) {
+    // faturas do cartão primeiro (para não ficarem de fora quando há muitos e-mails)
+    let prioridade = [];
+    try { const rf = await im.cmd('UID SEARCH X-GM-RAW ' + q('after:' + desde + ' -in:spam -in:trash (itau OR itaú) (fatura OR cartao OR cartão) has:attachment'));
+      prioridade = (rf.map(p => /^\* SEARCH(.*)/.exec(p[0].text)).find(Boolean)?.[1] || '').trim().split(/\s+/).filter(Boolean).map(Number).filter(u => u > lastUid); } catch {}
+    log(`Gmail: ${prioridade.length} e-mail(s) de fatura do Itaú`);
+    const fila = [...new Set([...prioridade, ...uids.slice(-400)])].sort((a, b) => a - b);
+    for (const uid of fila) {
       const f = await im.cmd(`UID FETCH ${uid} (RFC822.SIZE BODY.PEEK[])`);
       maxUid = Math.max(maxUid, uid);
       const parts = f.find(p => p.some(x => x.literal)); if (!parts) continue;
