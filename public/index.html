@@ -133,7 +133,7 @@ nav svg{width:22px;height:22px}
 </style>
 </head>
 <body>
-<div class="wm" aria-hidden="true"><span class="sg">S<b>G</b></span><span class="fin">Finanças</span><span style="font-size:10px;letter-spacing:1px;color:var(--muted)">v52</span></div>
+<div class="wm" aria-hidden="true"><span class="sg">S<b>G</b></span><span class="fin">Finanças</span><span style="font-size:10px;letter-spacing:1px;color:var(--muted)">v53</span></div>
 <main id="app"></main>
 <script>
 const CATS=['Compras','Mercado','Saúde','Assinaturas','Caio','Delivery','Viagem','Carro','Bares'];
@@ -218,15 +218,18 @@ function calc(m){
   {const usados=new Set();fixas.forEach(f=>{const n=normTit(f.nome);if(n.length<3)return;const b=boletos.find(b=>!b.ehFatura&&!usados.has(b.id)&&(()=>{const t=normTit((b.desc||'')+' '+(b.assunto||''));return t.includes(n)||(n.includes('CONDOMINIO')&&/CONDOMINIO|VIDADESINDICO|GRANFELICITA/.test(t))})());if(b){usados.add(b.id);f.valorFixo=f.valor;f.valor=b.valor;f.doEmail=b.fonte==='gmail';f.boletoId=b.id}});boletos.forEach(b=>{if(usados.has(b.id))b.vinculado=true})}
   const guardado=guardadoNo(m);
   // fixa marcada como Cartão já vem na fatura: não soma de novo
-  const tFix=fixas.filter(f=>!f.cartao).reduce((s,f)=>s+f.valor,0), tPar=parcelas.filter(p=>!p.naFatura).reduce((s,p)=>s+p.valorParcela,0);
-  const tGas=gastos.reduce((s,g)=>s+g.valor,0), tBol=boletos.filter(b=>!b.ehFatura&&!b.vinculado).reduce((s,b)=>s+b.valor,0);
+  // compra da fatura com o mesmo nome e valor de uma despesa fixa: conta só na fixa
+  fixas.forEach(f=>{const n=normTit(f.nome);if(n.length<3)return;const g=gastos.find(g=>!g.naFixa&&Math.abs(g.valor-f.valor)<0.01&&(()=>{const t=normTit(g.desc);return t&&(t.includes(n)||(t.length>=4&&n.includes(t)))})());if(g){g.naFixa=f.nome;f.naFatura=true}});
+  const conta=f=>!f.cartao||f.naFatura, gastosConta=gastos.filter(g=>!g.naFixa);
+  const tFix=fixas.filter(conta).reduce((s,f)=>s+f.valor,0), tPar=parcelas.filter(p=>!p.naFatura).reduce((s,p)=>s+p.valorParcela,0);
+  const tGas=gastosConta.reduce((s,g)=>s+g.valor,0), tBol=boletos.filter(b=>!b.ehFatura&&!b.vinculado).reduce((s,b)=>s+b.valor,0);
   const tri=(db.tricount||{})[m]||0; // parte que não é sua (Tricount): sai do cartão
   const gastoTotal=Math.max(0,tFix+tPar+tGas+tBol-tri);
   const faltaPagar=fixas.filter(f=>!f.pago).reduce((s,f)=>s+f.valor,0)+boletos.filter(b=>!b.pago).reduce((s,b)=>s+b.valor,0);
   const meta=renda*.25;
   const ess=tFix+tBol+gastos.filter(g=>ESSENCIAIS.includes(g.categoria)).reduce((s,g)=>s+g.valor,0)+parcelas.filter(p=>ESSENCIAIS.includes(p.categoria)).reduce((s,p)=>s+p.valorParcela,0);
   const livre=gastoTotal-ess;
-  const porCat={};fixas.filter(f=>!f.cartao).forEach(f=>{const k=CATS.includes(f.categoria)?f.categoria:'Fixas';porCat[k]=(porCat[k]||0)+f.valor});gastos.forEach(g=>{const k=g.categoria||'Sem categoria';porCat[k]=(porCat[k]||0)+g.valor});parcelas.forEach(p=>porCat[p.categoria]=(porCat[p.categoria]||0)+p.valorParcela);
+  const porCat={};fixas.filter(conta).forEach(f=>{const k=CATS.includes(f.categoria)?f.categoria:'Fixas';porCat[k]=(porCat[k]||0)+f.valor});gastosConta.forEach(g=>{const k=g.categoria||'Sem categoria';porCat[k]=(porCat[k]||0)+g.valor});parcelas.forEach(p=>porCat[p.categoria]=(porCat[p.categoria]||0)+p.valorParcela);
   const acumulado=saldoAte(m);
   return{tri,renda,fixas,parcelas,gastos,boletos,guardado,tFix,tPar,tGas,tBol,gastoTotal,faltaPagar,meta,ess,livre,porCat,acumulado,
     sobra:renda-gastoTotal-meta};
@@ -292,7 +295,7 @@ function telaEUA(){const it=[...(db.eua||[])].sort((a,b)=>b.data.localeCompare(a
 function toggleEUA(){return mostraEUA()||modoEUA?`<div style="display:flex;justify-content:flex-end"><button class="eua ${modoEUA?'on':''}" aria-pressed="${modoEUA}" onclick="modoEUA=!modoEUA;render();scrollTo(0,0)">EUA</button></div>`:''}
 function telaGastos(c){
   if(modoEUA)return telaEUA();
-  const tCartao=Math.max(0,c.tGas+c.tPar-c.tri), tBoletos=c.tBol+c.fixas.filter(f=>f.boleto&&!f.cartao).reduce((a,f)=>a+f.valor,0);
+  const tCartao=Math.max(0,c.tGas+c.tPar-c.tri), tBoletos=c.tBol+c.fixas.filter(f=>f.boleto&&(!f.cartao||f.naFatura)).reduce((a,f)=>a+f.valor,0);
   return topo('Gastos','Referência: '+mesNome(mes))+toggleEUA()+`
   <button class="card" onclick="formTricount()" style="border:0;text-align:left;font:inherit;color:inherit;cursor:pointer"><div class="h"><div><b>Tricount Vick</b><small>Não são despesas suas · sai do valor do cartão</small></div><b class="okc" style="white-space:nowrap">${c.tri?'− '+brl(c.tri):'Adicionar'}</b></div></button>
   <label class="busca"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="busca" type="search" placeholder="Pesquisar gastos" aria-label="Pesquisar gastos" value="${esc(busca)}" oninput="filtrar(this.value)" autocomplete="off"></label>
@@ -303,7 +306,7 @@ function telaGastos(c){
   ${!c.parcelas.length&&!fp.length?'<div class="sm">Nenhuma parcela neste mês.</div>':''}`})()}
   <button class="btn ghost" onclick="formParcela()">+ Compra parcelada</button></div>
   <div class="sec"><div class="sec-h"><span>Lançamentos</span></div>
-  <div class="list">${c.gastos.length?c.gastos.map(g=>`<div class="gasto" data-busca="${esc(((g.desc||'')+' '+(g.categoria||'')+' '+(g.forma||'')+' '+brl(g.valor)).toLowerCase())}"><button class="item" onclick="formGasto('${g.id}')"><div class="t"><b>${esc(g.desc||g.categoria)}</b><small>${esc(g.forma)} · ${dataBR(g.data)}${g.fonte==='fatura'?' · da fatura':''}</small></div><span class="v">${brl(g.valor)}</span></button>
+  <div class="list">${c.gastos.length?c.gastos.map(g=>`<div class="gasto" data-busca="${esc(((g.desc||'')+' '+(g.categoria||'')+' '+(g.forma||'')+' '+brl(g.valor)).toLowerCase())}"><button class="item" onclick="formGasto('${g.id}')"><div class="t"><b>${esc(g.desc||g.categoria)}</b><small>${esc(g.forma)} · ${dataBR(g.data)}${g.fonte==='fatura'?' · da fatura':''}${g.naFixa?' · já conta na fixa':''}</small></div><span class="v">${brl(g.valor)}</span></button>
     <div class="catchips" role="group" aria-label="Categoria de ${esc(g.desc||'gasto')}">${(CATS.includes(g.categoria)||!g.categoria?CATS:[g.categoria,...CATS]).map(k=>`<button class="cc ${k===g.categoria?'on':''}" aria-pressed="${k===g.categoria}" onclick="mudaCat('${g.id}','${k}')">${k}</button>`).join('')}</div>
     <div class="gacoes">${(()=>{const dv=g.divisor||(g.dividido?2:0);return dv?`<button class="ga on" aria-pressed="true" onclick="dividir('${g.id}',${dv})">Dividido ÷${dv} · desfazer</button>`:`<button class="ga" onclick="dividir('${g.id}',2)">÷ 2 Dividir</button>`})()}<button class="ga del" aria-label="Excluir ${esc(g.desc||'gasto')}" onclick="apagarGasto('${g.id}')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Excluir</button></div></div>`).join(''):'<div class="empty">Use o botão + para lançar um gasto.</div>'}</div></div>`;
 }
@@ -334,8 +337,8 @@ function telaGraficos(c){
 async function apagarItem(t,id,k){if(db.demo)return aviso('Modo demonstração: só para visualização');const lista={fixas:db.fixas,gastos:db.gastos,parceladas:db.parceladas}[t];const x=lista&&lista.find(i=>i.id===id);if(!x||!confirm('Excluir "'+(x.desc||x.nome||'item')+'"?'))return;
   db=await api('/api/'+t+'/'+id,'DELETE');render();detalheCat(k)}
 function detalheCat(k){const c=calc(mes);const itens=[];
-  c.fixas.filter(f=>!f.cartao).forEach(f=>{const kk=CATS.includes(f.categoria)?f.categoria:'Fixas';if(kk===k)itens.push({t:'fixas',id:f.id,n:f.nome,s:'Despesa fixa',v:f.valor})});
-  c.gastos.forEach(g=>{if((g.categoria||'Sem categoria')===k)itens.push({t:'gastos',id:g.id,n:g.desc||g.categoria,s:(g.forma||'')+' · '+dataBR(g.data)+(g.fonte==='fatura'?' · fatura':''),v:g.valor})});
+  c.fixas.filter(f=>!f.cartao||f.naFatura).forEach(f=>{const kk=CATS.includes(f.categoria)?f.categoria:'Fixas';if(kk===k)itens.push({t:'fixas',id:f.id,n:f.nome,s:'Despesa fixa',v:f.valor})});
+  c.gastos.forEach(g=>{if(!g.naFixa&&(g.categoria||'Sem categoria')===k)itens.push({t:'gastos',id:g.id,n:g.desc||g.categoria,s:(g.forma||'')+' · '+dataBR(g.data)+(g.fonte==='fatura'?' · fatura':''),v:g.valor})});
   c.parcelas.filter(p=>!p.naFatura).forEach(p=>{if(p.categoria===k)itens.push({t:'parceladas',id:p.id,n:p.desc,s:'Parcela '+p.n+' de '+p.total,v:p.valorParcela})});
   itens.sort((a,b)=>b.v-a.v);const tot=itens.reduce((a,x)=>a+x.v,0);
   const ab=db.demo;if(ab)db.demo=false;
