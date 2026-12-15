@@ -338,7 +338,10 @@ async function rodarGmail() {
       const jaTem = new Set(db.gastos.filter(g => g.fonte === 'fatura').map(chaveCompra));
       if (e.compras) for (const c of e.compras) {
         const k = (e.msgId || e.codigo) + '|' + c.data + '|' + c.desc + '|' + c.valor + '|' + c.parcela;
-        if (gChaves.has(k)) continue; gChaves.add(k);
+        const restaurar = g.restaurarMes && String(e.venc).slice(0, 7) === g.restaurarMes;
+        if (restaurar) { db.removidos = (db.removidos || []).filter(x => x !== k); if (db.gastos.some(x => x.chave === k)) continue; }
+        else if (gChaves.has(k)) continue;
+        gChaves.add(k);
         const novo = { desc: c.desc + (c.parcela ? ` (${c.parcela})` : ''), valor: c.valor, data: c.data, mes: String(e.venc).slice(0, 7) };
         if (jaTem.has(chaveCompra(novo))) continue; jaTem.add(chaveCompra(novo)); nCompras++;
         db.gastos.push({ id: crypto.randomUUID().slice(0, 12), desc: c.desc + (c.parcela ? ` (${c.parcela})` : ''), valor: c.valor, data: c.data, mes: String(e.venc).slice(0, 7), categoria: categorizar(c.desc, db.aprendido || {}), forma: 'Cartão', fonte: 'fatura', chave: k });

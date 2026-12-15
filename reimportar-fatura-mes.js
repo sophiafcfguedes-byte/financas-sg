@@ -13,6 +13,6 @@ for (const b of db.boletos || []) if (String(b.venc || '').startsWith(mes)) { if
 db.gastos = db.gastos.filter(g => !daFatura(g));
 // libera as compras apagadas dessa fatura (mesmo e-mail) para voltarem
 db.removidos = (db.removidos || []).filter(k => !chaves.has(k) && !prefixos.has(String(k).split('|')[0]));
-db.gmail = Object.assign({}, db.gmail, { versao: 0, lastUid: 0 });
+db.gmail = Object.assign({}, db.gmail, { versao: 0, lastUid: 0, restaurarMes: mes });
 fs.writeFileSync(arq, JSON.stringify(db, null, 2));
 console.log(`Fatura com vencimento em ${mes}: ${sai.length} compra(s) tirada(s) para ler de novo. Reinicie o app.`);
